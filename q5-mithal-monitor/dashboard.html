@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mithal Monitoring Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    background:#f4f4f4;
+    margin:20px;
+}
+h1{
+    text-align:center;
+}
+.cards{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;
+    margin:20px 0;
+}
+.card{
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 2px 6px rgba(0,0,0,.2);
+}
+.value{
+    font-size:28px;
+    color:#007bff;
+    font-weight:bold;
+}
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:30px;
+    background:white;
+}
+th,td{
+    border:1px solid #ddd;
+    padding:10px;
+    text-align:center;
+}
+th{
+    background:#007bff;
+    color:white;
+}
+canvas{
+    margin-top:30px;
+    background:white;
+    padding:15px;
+    border-radius:10px;
+}
+.good{
+    color:green;
+    font-weight:bold;
+}
+.bad{
+    color:red;
+    font-weight:bold;
+}
+</style>
+
+</head>
+<body>
+
+<h1>Mithal Monitoring Dashboard</h1>
+
+<div class="cards">
+
+<div class="card">
+<h3>Uptime</h3>
+<div id="uptime" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>Latency</h3>
+<div id="latency" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>DNS</h3>
+<div id="dns" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>Search</h3>
+<div id="search" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>SSL Expiry</h3>
+<div id="ssl" class="value" style="font-size:18px">--</div>
+</div>
+
+<div class="card">
+<h3>Days Left</h3>
+<div id="days" class="value">--</div>
+</div>
+
+</div>
+
+<canvas id="chart"></canvas>
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>Time</th>
+<th>Status</th>
+<th>Latency</th>
+<th>DNS</th>
+<th>Search</th>
+<th>SSL Days</th>
+
+</tr>
+
+</thead>
+
+<tbody id="history"></tbody>
+
+</table>
+
+<script>
+
+let chart=null;
+
+async function loadMetrics(){
+
+    const response=await fetch("/metrics.json");
+
+    const data=await response.json();
+
+    document.getElementById("uptime").innerHTML=data.uptime+" %";
+    document.getElementById("latency").innerHTML=data.last_check.latency+" ms";
+    document.getElementById("dns").innerHTML=data.last_check.dns+" ms";
+    document.getElementById("search").innerHTML=data.last_check.search_latency+" ms";
+    document.getElementById("ssl").innerHTML=data.last_check.ssl_expiry;
+    document.getElementById("days").innerHTML=data.last_check.ssl_days_left;
+
+    const tbody=document.getElementById("history");
+
+    tbody.innerHTML="";
+
+    [...data.history].reverse().forEach(item=>{
+
+        tbody.innerHTML+=`
+        <tr>
+            <td>${item.time}</td>
+            <td class="${item.status==200?'good':'bad'}">${item.status}</td>
+            <td>${item.latency}</td>
+            <td>${item.dns}</td>
+            <td>${item.search_latency}</td>
+            <td>${item.ssl_days_left}</td>
+        </tr>`;
+    });
+
+    const labels=data.latency_chart.map((_,i)=>i+1);
+
+    if(chart){
+        chart.destroy();
+    }
+
+    chart=new Chart(document.getElementById("chart"),{
+
+        type:"line",
+
+        data:{
+
+            labels:labels,
+
+            datasets:[{
+
+                label:"Latency (ms)",
+
+                data:data.latency_chart,
+
+                borderColor:"#007bff",
+
+                fill:false,
+
+                tension:.3
+
+            }]
+
+        }
+
+    });
+
+}
+
+loadMetrics();
+
+setInterval(loadMetrics,60000);
+
+</script>
+
+</body>
+</html>
